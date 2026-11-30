@@ -2127,7 +2127,8 @@
     var nb = document.createElement('button'); nb.type = 'button'; nb.id = 'krug_none'; nb.setAttribute('data-i', -1); nb.textContent = 'none'; sw.appendChild(nb);
     sw.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setK(parseInt(b.getAttribute('data-i'), 10), true); });
     var saved = null; try { saved = localStorage.getItem('sbc.krug'); } catch (e) {}
-    var si = 0; KR.options.forEach(function (o, i) { if (o.n === saved) si = i; }); if (saved === 'none') si = -1;
+    /* first visit: no kitchen rug (owner, 2026-11-29); a rug picked here before is remembered */
+    var si = -1; KR.options.forEach(function (o, i) { if (o.n === saved) si = i; });
     setK(si, false);
   })();
   function resize() { var w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
