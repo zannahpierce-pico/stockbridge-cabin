@@ -1,5 +1,9 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%232f4a3a%27/%3E%3Cpath d=%27M4 14 28 7v4.5L4 18.5z%27 fill=%27%2316181b%27/%3E%3Cpath d=%27M6.5 17.8 25.5 12.3V27h-19z%27 fill=%27%23d9b684%27/%3E%3Crect x=%2717%27 y=%2717.5%27 width=%275.2%27 height=%279.5%27 fill=%27%23b3271d%27/%3E%3Crect x=%279%27 y=%2719.2%27 width=%275.2%27 height=%274.6%27 fill=%27%23cfe3f2%27/%3E%3C/svg%3E">
 <script>(function () { var d = document.documentElement, a = false; try { var q = new URLSearchParams(location.search); if (q.has('admin')) { a = q.get('admin') !== 'off'; localStorage.setItem('sbc.admin', a ? '1' : '0'); history.replaceState(null, '', location.pathname + location.hash); } else a = localStorage.getItem('sbc.admin') === '1'; } catch (e) {} if (!a) d.classList.add('share'); })();</script>
+<script>(function () { if (!("serviceWorker" in navigator)) return; var sw = navigator.serviceWorker, had = !!sw.controller;
+function note(t, reload) { var d = document.createElement("div"); d.textContent = t; d.setAttribute("role", "status"); d.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:99;background:#16181b;color:#fff;font:500 13px/1.3 system-ui,sans-serif;padding:9px 14px;border-radius:4px;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:calc(100vw - 32px);cursor:pointer"; d.onclick = function () { if (reload) location.reload(); else d.remove(); }; (document.body || document.documentElement).appendChild(d); setTimeout(function () { d.remove(); }, reload ? 30000 : 8000); }
+sw.addEventListener("controllerchange", function () { note(had ? "A newer version of the site is saved. Tap to reload." : "Saved on this device: the site now opens without a signal.", had); had = true; });
+sw.register("sw.js").catch(function () {}); try { navigator.storage.persist().catch(function () {}); } catch (e) {} })();</script>
 <title>Stockbridge Cabin in 3D</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -30,6 +34,8 @@
   .pop::after { content: " \25BE"; color: var(--ink-2); } .pop.open { background: var(--ink); color: var(--paper); border-color: var(--ink); } .pop.open::after { color: var(--paper); }
   .panel { position: fixed; top: 46px; left: 12px; z-index: 4; max-width: min(560px, calc(100vw - 24px)); box-sizing: border-box; background: var(--paper); border: 1px solid var(--rule); border-radius: 2px; padding: 10px 12px; display: grid; gap: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.18); }
   .panel[hidden] { display: none; }
+  #wlegend:has(#pick:empty) { display: none !important; }   /* the clicked tag's details: only there while there is something to say */
+  #circsw button { text-align: left; } #circsw button.on { background: var(--panel); color: var(--ink); border-color: var(--rule); } #circsw button:not(.on) { opacity: 0.4; text-decoration: line-through; }
   .panel { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; align-content: start; }   /* long panels (Options) scroll inside the screen, so they work on a phone */
   .panel .toggles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; color: var(--ink); }
   .panel .ptitle { font-family: "IBM Plex Mono", Menlo, monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); }
@@ -95,6 +101,7 @@
   <button type="button" class="pop uibtn" data-p="p_layers" id="b_layers">Show / hide</button>
   <button type="button" class="pop uibtn" data-p="p_furn" id="b_furn">Options</button>
   <button type="button" class="pop uibtn" data-p="p_lights" id="b_lights">Lights</button>
+  <button type="button" class="pop uibtn" data-p="p_circ" id="b_circ" style="display:none" title="The cable colours, and each circuit on its own">Circuits</button>
   <button type="button" class="uibtn" id="b_notes" aria-pressed="false" title="Show or hide the owners' notes and questions in the model">Notes: off</button>
   <button type="button" class="uibtn" id="b_move" aria-pressed="false" title="Turn this on to drag furniture around and turn it">Move furniture: off</button>
   <button type="button" class="uibtn" id="b_sound" aria-pressed="false" title="Footsteps, doors and furniture sounds">Sound: off</button>
@@ -146,7 +153,7 @@
 <div class="panel" id="p_layers" hidden>
   <span class="ptitle">Electrical planning</span>
   <div class="toggles">
-    <label title="The inside wall boards and some furniture come off so the studs and the cable runs show"><input type="checkbox" id="t_framing"> framing and wiring</label>
+    <label title="The inside wall boards, the furniture, the stove and the rugs come off so the studs and the cable runs show. Lights, outlets and switches stay"><input type="checkbox" id="t_framing"> framing and wiring</label>
     <label title="Outlets, switches and lights, with their tags from the electrical plan"><input type="checkbox" id="t_tags"> electrical labels</label>
   </div>
   <span class="ptitle">See inside</span>
@@ -247,26 +254,32 @@
   </div>
 </div>
 <div id="stage"></div>
-<div id="wlegend" style="display:none;position:fixed;left:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;font-size:12px;background:color-mix(in srgb,var(--paper) 92%,transparent);border:1px solid var(--rule);border-radius:2px;padding:8px 11px;line-height:1.7;color:var(--ink)">
-  <div id="circkey">
-  <b>Circuits</b> <span style="color:var(--ink-2)">(cables and tags share these colours)</span><br>
-  <i style="display:inline-block;width:18px;height:4px;background:#e53935;vertical-align:middle;margin-right:6px"></i>1 &middot; dedicated kitchen outlet<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#00c8d7;vertical-align:middle;margin-right:6px"></i>2 &middot; corner counter outlet, fridge, back landing<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#ffe600;vertical-align:middle;margin-right:6px"></i>3 &middot; the bank side: outlets, bath corner, loft light, bookshelf dimmer<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#1faa45;vertical-align:middle;margin-right:6px"></i>5 &middot; lights, feed to the two porch-wall switch boxes<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#9be36b;vertical-align:middle;margin-right:6px"></i>switched: from a switch to its lights<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#2440d8;vertical-align:middle;margin-right:6px"></i>low voltage, driver to tape<br>
-  <i style="display:inline-block;width:18px;height:4px;background:#9aa0a6;vertical-align:middle;margin-right:6px"></i><span id="wl_cond">conduit</span>
+<div class="panel" id="p_circ" hidden>
+  <div id="circkey" style="display:grid;gap:6px">
+  <span class="ptitle">Circuits (cables and tags share these colours)</span>
+  <span class="hint" style="font-size:11.5px;color:var(--ink-2)">Click one to see it on its own. Click more to add them.</span>
+  <div class="views" id="circsw" style="display:grid;justify-items:start;gap:3px">
+    <button type="button" class="on" data-c="1" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#e53935;vertical-align:middle;margin-right:6px"></i>1 &middot; dedicated kitchen outlet</button>
+    <button type="button" class="on" data-c="2" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#00c8d7;vertical-align:middle;margin-right:6px"></i>2 &middot; corner counter outlet, fridge, back landing</button>
+    <button type="button" class="on" data-c="3" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#ffe600;vertical-align:middle;margin-right:6px"></i>3 &middot; the bank side: outlets, bath corner, loft light, bookshelf dimmer</button>
+    <button type="button" class="on" data-c="5" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#1faa45;vertical-align:middle;margin-right:6px"></i>5 &middot; lights, feed to the two porch-wall switch boxes</button>
+    <button type="button" class="on" data-c="sw" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#9be36b;vertical-align:middle;margin-right:6px"></i>switched: from a switch to its lights</button>
+    <button type="button" class="on" data-c="lv" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#2440d8;vertical-align:middle;margin-right:6px"></i>low voltage, driver to tape</button>
+    <button type="button" class="on" data-c="conduit" aria-pressed="true"><i style="display:inline-block;width:18px;height:4px;background:#9aa0a6;vertical-align:middle;margin-right:6px"></i><span id="wl_cond">conduit</span></button>
   </div>
-  <div id="tagkey" style="display:none;max-width:46ch;line-height:1.45">
-    <b>Tags</b><br>
+  <div class="views"><button type="button" id="circ_all">Show all</button></div>
+  </div>
+<div id="tagkey" style="display:none;max-width:46ch;line-height:1.45;font-size:12px;color:var(--ink)">
+    <span class="ptitle">Tags</span><br>
     <i style="display:inline-block;width:20px;height:11px;border:1.5px solid var(--ink);border-radius:3px;vertical-align:middle;margin-right:6px"></i>outlet (R, K kitchen, L loft, X outside)<br>
     <i style="display:inline-block;width:20px;height:11px;border:1.5px solid var(--ink);border-radius:0;vertical-align:middle;margin-right:6px"></i>switch (S)<br>
     <i style="display:inline-block;width:20px;height:11px;border:1.5px solid var(--ink);border-radius:6px;vertical-align:middle;margin-right:6px"></i>light (LT)<br>
     <i style="display:inline-block;width:20px;height:11px;border:1.5px dashed var(--ink);border-radius:3px;vertical-align:middle;margin-right:6px"></i>box for later (F), plug-in lamp, panel, battery<br>
-    <span style="color:var(--ink-2)">Tag colour = the circuit that feeds it (colours listed in the wall framing view). A tag shows only from the side of the wall it is on. Click one for details.</span>
-    <div id="pick" style="margin-top:5px;font-weight:600"></div>
+    <span style="color:var(--ink-2)">Tag colour = the circuit that feeds it (the colours above). A tag shows only from the side of the wall it is on. Click one for details.</span>
   </div>
+</div>
+<div id="wlegend" style="display:none;position:fixed;left:16px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;font-size:12px;background:color-mix(in srgb,var(--paper) 92%,transparent);border:1px solid var(--rule);border-radius:2px;padding:6px 11px;color:var(--ink)">
+  <div id="pick" style="font-weight:600"></div>
 </div>
 <div class="key"><span id="hint"></span></div>
 <canvas id="mini" width="300" height="390" hidden aria-label="Floor plan: click to jump"></canvas>
@@ -757,6 +770,7 @@
   // ---- tags ----
   var KC = { pw: '#3d4a45', fut: '#7a7f86' }, CC = { '1': '#e53935', '2': '#00c8d7', '3': '#ffe600', '4': '#d81b9a', '5': '#1faa45', sw: '#9be36b', lv: '#2440d8' }, DARKTXT = { '2': 1, '3': 1, '5': 1, sw: 1 };
   var tagGroup = new THREE.Group(), sprites = []; scene.add(tagGroup);
+  var CIRC = { '1': 'w1', '2': 'w2', '3': 'w3', '5': 'w5', sw: 'w_sw', lv: 'lowv', conduit: 'conduit' }, circOn = {}; Object.keys(CIRC).forEach(function (k) { circOn[k] = true; });   /* Circuits menu: which circuits show (cables by material, tags by their circuit) */
   DATA.tags.forEach(function (d) {                                  // colour = the cable that feeds it; shape = what it is (outlet rounded, switch square, light pill, later/other dashed outline)
     var c = document.createElement('canvas'); c.width = 160; c.height = 64; var g = c.getContext('2d');
     var r = d.k === 'sw' ? 1 : d.k === 'lt' ? 28 : 12;
@@ -787,7 +801,7 @@
   }
   function tagSight() {
     if (!tagGroup.visible) return;
-    var S = sightSetup(); sprites.forEach(function (s) { s.visible = sightClear(S, s.userData.p); });
+    var S = sightSetup(); sprites.forEach(function (s) { s.visible = (!(s.userData.c in circOn) || circOn[s.userData.c]) && sightClear(S, s.userData.p); });
   }
   var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), pickEl = document.getElementById('pick'), down = null;
   function pickTag(e) {                                             // true if a tag was under the pointer
@@ -957,7 +971,7 @@
     simple.forEach(function (n) { if (groups[n]) groups[n].visible = box(n).checked; });
     var fr = box('framing').checked; if (groups.framing) groups.framing.visible = fr;                // framing on: the walls' inside boards come off so the studs and headers show
     ['wall_front', 'wall_back', 'wall_driveway', 'wall_tall'].forEach(function (n) { if (groups[n]) groups[n].children.forEach(function (m) { if (m.userData.m === 'ply') m.visible = !fr; }); });
-    if (groups.wiring) groups.wiring.visible = fr; document.getElementById('wlegend').style.display = (fr || tagBox.checked) ? 'block' : 'none'; document.getElementById('tagkey').style.display = tagBox.checked ? 'block' : 'none'; document.getElementById('circkey').style.display = fr ? 'block' : 'none'; document.getElementById('circkey').style.marginBottom = (fr && tagBox.checked) ? '8px' : '0'; if (groups.cab_plinth) groups.cab_plinth.visible = box('furnishings').checked && !fr;
+    if (groups.wiring) groups.wiring.visible = fr; document.getElementById('wlegend').style.display = tagBox.checked ? 'block' : 'none'; document.getElementById('b_circ').style.display = (fr || tagBox.checked) ? '' : 'none'; if (!fr && !tagBox.checked && !document.getElementById('p_circ').hidden) { document.getElementById('p_circ').hidden = true; document.getElementById('b_circ').classList.remove('open'); } if (!tagBox.checked) document.getElementById('pick').textContent = ''; document.getElementById('tagkey').style.display = tagBox.checked ? 'block' : 'none';  if (groups.cab_plinth) groups.cab_plinth.visible = box('furnishings').checked && !fr;
     var CLUT = { steel: 0, coat: 1, coat_dk: 1, leather: 1, canvas: 1, canvas_red: 1, sole: 1, sole_white: 1, lace: 1, towel: 1 };   // framing view: loose things come off (books, jars, jackets, shoes, towels, bags); hooks, racks and fixtures stay
     ['furnishings', 'entry_bath', 'entry_nobath', 'cab_hooks', 'bath'].forEach(function (n) { if (groups[n]) groups[n].children.forEach(function (m) { var k = m.userData.m || ''; if (CLUT[k] || k.indexOf('bk') === 0) m.visible = !fr; }); });
     LADOPTS.forEach(function (r) { var on = r[0] === ladPick, dn = box('ladder').checked; if (groups[r[0]]) groups[r[0]].visible = on && dn; if (groups[r[0] + '_hr']) groups[r[0] + '_hr'].visible = on && dn; if (groups[r[0] + '_st']) groups[r[0] + '_st'].visible = on && !dn; });
@@ -985,8 +999,24 @@
     KPOPTS.forEach(function (r) { if (groups[r[0]]) groups[r[0]].visible = r[0] === kpPick; }); CLOPTS.forEach(function (r) { if (groups[r[0]]) groups[r[0]].visible = box('furnishings').checked && r[0] === clPick; });   /* the kitchen lights option */   /* the deck railing's top: drink rail between raised posts, or over the posts */   // deck furniture
     ['loft_fit', 'beams', 'rug_loft'].forEach(function (n) { if (groups[n]) groups[n].visible = box('loft').checked; }); ['stove', 'hearth', 'rug', 'rug_kitchen'].forEach(function (n) { if (groups[n]) groups[n].visible = box('furnishings').checked; }); ['art', 'art2'].forEach(function (n) { if (groups[n]) groups[n].visible = box('furnishings').checked && !box('framing').checked; }); ['bath', 'interior'].forEach(function (n) { if (groups[n]) groups[n].visible = box('bathroom').checked; });
     DOORS.forEach(function (d) { groups[d.g].visible = box(d.parent).checked; });
+    /* framing and wiring view: everything that stands in front of a wall, floor or ceiling comes out, so only the building, the cable runs, the lights, the outlets and switches, and the power station are left. Lights keep their own switches (Lights menu), the labels theirs. Every group's visibility is set afresh above on each apply, so switching framing off puts it all back */
+    if (groups.furnishings) groups.furnishings.children.forEach(function (m) { m.visible = !fr || m.userData.m === 'battery'; });
+    if (groups.loft_fit) groups.loft_fit.children.forEach(function (m) { var k = m.userData.m || ''; if (k === 'mattress' || k === 'throw' || k === 'birch' || k.indexOf('bk') === 0) m.visible = !fr; });
+    if (fr) {
+      var OUT = ['entry_bath', 'entry_nobath', 'cab_hooks', 'nobath_shelf', 'nhbox', 'nhbox_closed', 'nhbox_open', 'crates_up', 'crates_folded', 'hammock', 'hammock_stowed', 'sheepskin', 'woodbox', 'kidchair', 'stove', 'hearth', 'rug', 'rug_kitchen', 'rug_loft', 'cab_plinth'];
+      DECKP.forEach(function (p) { if (p[0] !== 'leanto') OUT.push(p[0]); }); HANG.forEach(function (h) { OUT.push(h[0], h[1], h[3]); });
+      OUT.forEach(function (n) { if (groups[n]) groups[n].visible = false; });
+    }
+    if (groups.wiring) groups.wiring.children.forEach(function (m) { var k = m.userData.m, c = Object.keys(CIRC).filter(function (q) { return CIRC[q] === k; })[0]; m.visible = !c || circOn[c]; });   /* a circuit switched off in the Circuits menu: its cable goes, the boxes stay */
     if (groups.electrical) groups.electrical.visible = true; tagGroup.visible = tagBox.checked;
   }
+  /* Circuits menu: with every circuit showing, a click leaves only that one; after that a click adds or drops one. Dropping the last one, or Show all, brings them all back */
+  function circSet() { var ks = Object.keys(circOn), n = ks.filter(function (k) { return circOn[k]; }).length; if (!n) { ks.forEach(function (k) { circOn[k] = true; }); n = ks.length; }
+    document.querySelectorAll('#circsw button').forEach(function (b) { var on = circOn[b.getAttribute('data-c')]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    document.getElementById('b_circ').firstChild.nodeValue = n === ks.length ? 'Circuits' : 'Circuits (' + n + ' of ' + ks.length + ')'; document.getElementById('b_circ').classList.toggle('lit', n < ks.length); apply(); if (typeof tagSight === 'function') tagSight(); }
+  document.getElementById('circsw').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; var c = b.getAttribute('data-c'), ks = Object.keys(circOn);
+    if (ks.every(function (k) { return circOn[k]; })) ks.forEach(function (k) { circOn[k] = k === c; }); else circOn[c] = !circOn[c]; circSet(); });
+  document.getElementById('circ_all').addEventListener('click', function () { Object.keys(circOn).forEach(function (k) { circOn[k] = true; }); circSet(); });
   simple.concat(['ladder', 'bed', 'bathroom', 'fridge', 'bathdoor', 'nhbox', 'panelart', 'framing', 'crates', 'hammock', 'tent']).forEach(function (n) { box(n).addEventListener('change', apply); }); tagBox.addEventListener('change', apply);
   var ALL = {}, VIEWS = {
     front:   { pos: [-9, 9, -50], tgt: [6.6, 6, -12], fov: 40 },
